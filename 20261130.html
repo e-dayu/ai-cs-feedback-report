@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINE 客服 AI 回覆內容之人工檢測現狀（11/26–11/30）</title>
+<style>
+:root {
+  --fg: #1f1e1d; --muted: #6b6a68; --panel: #ffffff; --bg: #faf9f5; --line: #e6e3da;
+  --ok: #2f7d4f; --bad: #c2412d; --c0: #3b6fb6; --c1: #d0743c; --grid: #ebe8e0;
+  --radius: 10px; --serif: "Noto Serif TC", "Songti TC", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #ecebe8; --muted: #a3a19c; --panel: #262624; --bg: #1c1c1a; --line: #3a3936; --ok: #6cc38d; --bad: #f07a63; --c0: #7aa7e8; --c1: #f0a070; --grid: #33322f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+.fb { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; display: flex; flex-direction: column; gap: 32px; }
+.fb h1 { font-family: var(--serif); font-weight: 400; font-size: 28px; margin: 0; }
+.fb h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+.fb-sub { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.fb-lead { margin: 24px 0 0; max-width: 60em; display: flex; flex-direction: column; gap: 24px; }
+.fb-lead h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.fb-lead p { font-size: 15px; line-height: 1.7; margin: 0; }
+.fb-lead p + p { margin-top: 6px; }
+.fb-callout { border: 2px solid var(--bad); border-left-width: 6px; background: color-mix(in srgb, var(--bad) 10%, transparent); border-radius: var(--radius); padding: 20px; }
+.fb-callout h3 { color: var(--bad); font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+.fb-callout p { font-size: 17px; line-height: 1.6; }
+.fb-callout strong { color: var(--bad); font-weight: 700; }
+.fb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.fb-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.fb-tile-label { font-size: 13px; color: var(--muted); }
+.fb-tile-num { font-family: var(--serif); font-size: 28px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.fb-tile-note { font-size: 13px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.fb-good { color: var(--ok); } .fb-bad { color: var(--bad); }
+.fb-chart { position: relative; min-height: 260px; }
+.fb-chart svg { display: block; width: 100%; }
+.fb-chart text { fill: var(--muted); font-size: 12px; font-family: var(--sans); }
+.fb-tip { position: absolute; top: 0; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.fb-legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.fb-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.fb-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; line-height: 1.6; }
+.fb-tablewrap { overflow-x: auto; }
+.fb table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.fb th, .fb td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.fb th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.fb .num { text-align: right; }
+.fb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.fb-bars { display: flex; flex-direction: column; gap: 10px; }
+.fb-barrow { display: grid; grid-template-columns: minmax(0, 1fr) 2.5em; gap: 10px; align-items: center; font-size: 14px; }
+.fb-bartrack { height: 8px; background: var(--line); border-radius: 4px; margin-top: 4px; }
+.fb-barfill { height: 8px; border-radius: 4px; }
+.fb-barval { text-align: right; font-variant-numeric: tabular-nums; }
+.fb-findings { margin: 0; padding-left: 1.2em; line-height: 1.7; }
+.fb-findings li + li { margin-top: 10px; }
+.fb-sugg { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.fb-s-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.fb-s-q { margin: 10px 0 0; font-weight: 600; }
+.fb-s-tag { display: inline-block; margin: 10px 4px 0 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.fb-s-tag.wrong { color: var(--bad); border-color: var(--bad); }
+.fb-s-sugg { margin: 10px 0 0; line-height: 1.6; }
+.fb-s-sugg::before { content: "建議："; color: var(--muted); }
+.fb details { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.fb details summary { cursor: pointer; }
+.fb details p { white-space: pre-wrap; margin: 6px 0 0; line-height: 1.6; }
+.fb-foot ul { margin: 8px 0 0; padding-left: 1.2em; line-height: 1.7; font-size: 13px; color: var(--muted); }
+
+/* ── 手機優先排版：放大字級、加寬行距 ── */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { font-size: 17px; line-height: 1.7; }
+.fb { padding: 20px 16px 40px; gap: 24px; }
+.fb h1 { font-size: 26px; line-height: 1.4; }
+.fb h2 { font-size: 20px; line-height: 1.4; margin-bottom: 14px; }
+.fb-sub { font-size: 14.5px; line-height: 1.6; margin-top: 10px; }
+.fb-lead { margin-top: 20px; gap: 22px; }
+.fb-lead h3 { font-size: 18px; line-height: 1.45; margin-bottom: 8px; }
+.fb-lead p { font-size: 17px; line-height: 1.8; }
+.fb-lead p + p { margin-top: 10px; }
+.fb-callout { padding: 16px; }
+.fb-callout h3 { font-size: 20px; }
+.fb-callout p { font-size: 18px; line-height: 1.75; }
+.fb-card { padding: 16px; }
+.fb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fb-tiles .fb-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.fb-tile-label { font-size: 15px; }
+.fb-tile-num { font-size: 30px; line-height: 1.3; }
+.fb-tile-note { font-size: 14px; line-height: 1.5; }
+.fb-chart text { font-size: 13px; }
+.fb-tip { font-size: 14.5px; }
+.fb-legend { font-size: 15px; }
+.fb-sw { width: 12px; height: 12px; }
+.fb-note { font-size: 14.5px; line-height: 1.7; }
+.fb table { font-size: 16px; }
+.fb th { font-size: 14.5px; }
+.fb th, .fb td { padding: 10px 8px; }
+.fb-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+.fb-bars { gap: 14px; }
+.fb-barrow { font-size: 16px; line-height: 1.5; }
+.fb-bartrack, .fb-barfill { height: 10px; border-radius: 5px; }
+.fb-bartrack { margin-top: 6px; }
+.fb-findings { font-size: 17px; line-height: 1.8; }
+.fb-findings li + li { margin-top: 14px; }
+.fb-sugg { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.fb-s-head { font-size: 14.5px; }
+.fb-s-q { font-size: 17.5px; line-height: 1.6; }
+.fb-s-tag { font-size: 14px; padding: 3px 10px; }
+.fb-s-sugg { font-size: 17px; line-height: 1.75; }
+.fb details { font-size: 15.5px; margin-top: 12px; }
+.fb details summary { padding: 6px 0; }
+.fb details p { line-height: 1.75; }
+.fb-foot ul { font-size: 15px; line-height: 1.8; }
+@media (min-width: 720px) {
+  .fb { padding: 40px 24px 56px; gap: 32px; }
+  .fb h1 { font-size: 32px; }
+  .fb-card { padding: 22px; }
+  .fb-callout { padding: 22px; }
+  .fb-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+  .fb-tiles .fb-card:last-child:nth-child(odd) { grid-column: auto; }
+}
+</style>
+</head>
+<body>
+<div class="fb">
+  <header>
+    <h1>LINE 客服 AI 回覆內容之人工檢測現狀（第二次回報）</h1>
+    <p class="fb-sub">統計期間：2026/11/26 00:00–11/30 24:00（台灣時間，不含上週）。資料於 2026/12/1 上午匯出。前次回報：<a href="./">11/17–11/26</a>。</p>
+    <div class="fb-lead">
+      <div>
+        <h3>一、參與度明顯提升</h3>
+        <p>11/26 提醒後，本期共有 <b>235</b> 則 AI 回覆被評價，並收到 <b>67</b> 則回覆建議，來自 <b>28</b> 位同仁；前一期（11/17–11/26）只有 8 則建議、2 個帳號。</p>
+        <p>參與的同仁包含雷射諮詢師 6 位、護理人員 10 位、診所經理 6 位等第一線人員，感謝各單位協助安排。</p>
+      </div>
+      <div>
+        <h3>二、回饋已找出多項需修正的問題</h3>
+        <p>建議中有 17 則指出「內容有誤」，包括電話顯示成「TEL」、醫師看診院區與手術項目、門診時間、掛號費優免等；另有 30 則反映「資訊不足或太籠統」，多是知識庫缺少報到與掛號規則、檢查所需時間、醫師專長、ICL／雷射衛教等資料。</p>
+      </div>
+      <div>
+        <h3>三、需要醫學營運各 PM 確認正確內容</h3>
+        <p>其中屬於醫療專業及診所作業說法的 22 個項目，已整理成「AI 有疑慮之回覆_待確認清單」，請各 PM 確認正確內容及適用診所，資訊單位再據以更新知識庫。</p>
+      </div>
+      <div class="fb-callout" role="note">
+        <h3>⚠️ 特別提醒</h3>
+        <p><strong>距 12/7 實測截止只剩一週，請持續安排各診所同仁測試，盡量涵蓋實際服務情境。</strong></p>
+        <p>系統功能由資訊單位負責，但 AI 回覆內容是否正確，必須以專業單位確認的內容為準。<strong>待確認清單請於 12/4（五）前回覆</strong>，資訊單位才有時間在 12 月中旬上線前完成調整與驗證。</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="fb-tiles" id="kpis"></section>
+
+  <section class="fb-card">
+    <h2>每天的讚與倒讚</h2>
+    <div class="fb-legend"><span><i class="fb-sw" style="background:var(--c0)"></i>讚</span><span><i class="fb-sw" style="background:var(--c1)"></i>倒讚</span></div>
+    <div class="fb-chart" id="daily-chart"></div>
+    <p class="fb-note">依「AI 回覆發出的日期」分組：資料表只存目前的評價，沒有記錄按讚的時間。沒有回覆的日子不列出。</p>
+  </section>
+
+  <div class="fb-two">
+    <section class="fb-card">
+      <h2>評價者</h2>
+      <div class="fb-tablewrap" style="max-height:420px;overflow:auto">
+        <table>
+          <thead><tr><th>評價帳號</th><th class="num">評價</th><th class="num">讚</th><th class="num">倒讚</th><th class="num">留建議</th></tr></thead>
+          <tbody id="raters-table"></tbody>
+        </table>
+      </div>
+      <p class="fb-note">帳號已匿名並依評價數排序。「留建議」為「是」的帳號，填建議時有輸入員工編號，可確定是同仁；其他帳號只按了讚或倒讚，無法判斷是同仁還是一般客人。</p>
+    </section>
+    <section class="fb-card">
+      <h2>建議的問題類型</h2>
+      <div class="fb-bars" id="problem-bars"></div>
+      <p class="fb-note">一則建議可以勾選多個問題類型，沒勾的記為「未勾選」。</p>
+    </section>
+  </div>
+
+
+  <section class="fb-card">
+    <h2>留建議的同仁職務</h2>
+    <div class="fb-bars" id="role-bars"></div>
+    <p class="fb-note">依填建議時輸入的員工編號對應 EIP 職稱，共 28 位。</p>
+  </section>
+
+  <section class="fb-card">
+    <h2>從建議看出的待改善項目</h2>
+    <h3 style="margin:0 0 8px">要先修的錯誤</h3>
+    <ol class="fb-findings">
+      <li><b>電話顯示成「TEL」</b>：問預約、叫號進度、取消預約、醫師門診時，電話號碼都變成「TEL」。</li>
+      <li><b>醫師資訊錯誤</b>：醫師看診院區、手術項目答錯；問「哪位醫師開白內障」多次答不出來或答錯；問某院區有哪些醫師時只列出一位。</li>
+      <li><b>門診時間錯誤</b>：星期二、星期六晚診時間答錯；院長有開的門診被回答成沒開。</li>
+      <li><b>掛號費優免錯誤</b>：3 歲以下、65 歲以上掛號費 250；榮民部分負擔減 50，若也是 65 歲以上掛號費 200。</li>
+      <li><b>和現場流程不符</b>：AI 主動提供刷卡分期資訊，但現場規定非必要不主動提供。</li>
+    </ol>
+    <h3 style="margin:18px 0 8px">知識庫要補的資料（需專業單位確認）</h3>
+    <ol class="fb-findings">
+      <li><b>報到與掛號</b>：報到截止、停止掛號時間；過號的處理方式；當天當診只能現場掛號、初診不能電話掛號。</li>
+      <li><b>檢查時間</b>：散瞳、視力、雷射術前、白內障檢查各需多久，以及散瞳後不能自行開車騎車等注意事項。</li>
+      <li><b>醫師專長與資歷</b>：各院區雷射、白內障、視網膜手術由哪些醫師、在哪個院區負責。</li>
+      <li><b>ICL 與雷射衛教</b>：EVO ICL 與 EVO+ 的差別、適用年齡、案例數；老花雷射為何較貴；術後能否戴放大片。</li>
+      <li><b>其他</b>：週日休診、診所設備與販售商品；近視雷射方案的介紹順序。</li>
+    </ol>
+    <h3 style="margin:18px 0 8px">功能與流程問題</h3>
+    <ol class="fb-findings">
+      <li><b>「看完整說明」按鈕</b>：按了之後內容幾乎一樣，或回「目前無法回應」。</li>
+      <li><b>預約失敗</b>：預約雷射、術前檢查時出現「錯誤，稍後再試」。</li>
+      <li><b>轉真人客服後</b>：沒人回，也不能再問 AI。</li>
+      <li><b>其他</b>：點官網連結後回不到 AI 對話；回覆太長、斷句不易閱讀；問檢查要多久卻回答檢查項目。</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>所有回覆建議</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px">
+      <select id="sugg-filter" aria-label="依問題類型篩選" style="font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg)"></select>
+      <span class="fb-note" id="sugg-count" style="margin:0"></span>
+    </div>
+    <div class="fb-sugg" id="sugg-cards"></div>
+  </section>
+
+  <details class="fb-foot">
+    <summary>名詞與計算方式</summary>
+    <ul>
+      <li>回覆：客服人員或 AI 發給客人的訊息，本期全部是 AI 回覆。</li>
+      <li>評價：在回覆泡泡上按讚或倒讚，只存最後的狀態；取消評價後不列入。</li>
+      <li>建議：在回覆上填寫的「問題類型」與「建議」，會記錄寫入者的員工編號。</li>
+      <li>時間：資料庫存 UTC，本頁一律換算為台灣時間（+8 小時）。</li>
+      <li>帳號一律匿名；本頁不顯示客人或同仁的個人資料。</li>
+      <li>本頁是 2026/12/1 上午一次性匯出的快照，不會自動更新；要看最新數字需要重新匯出。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const DATA = {
+ "summary": {
+  "replies": 770,
+  "rated": 235,
+  "up": 169,
+  "down": 66,
+  "suggestions": 67,
+  "raters": 50,
+  "customers": 101,
+  "staff": 28
+ },
+ "daily": [
+  {
+   "date": "2026-11-26",
+   "up": 53,
+   "down": 22,
+   "replies": 314,
+   "raters": 25
+  },
+  {
+   "date": "2026-11-27",
+   "up": 51,
+   "down": 17,
+   "replies": 174,
+   "raters": 7
+  },
+  {
+   "date": "2026-11-28",
+   "up": 0,
+   "down": 0,
+   "replies": 9,
+   "raters": 0
+  },
+  {
+   "date": "2026-11-29",
+   "up": 42,
+   "down": 13,
+   "replies": 199,
+   "raters": 13
+  },
+  {
+   "date": "2026-11-30",
+   "up": 23,
+   "down": 14,
+   "replies": 74,
+   "raters": 7
+  }
+ ],
+ "raters": [
+  {
+   "profile_id": "帳號 1",
+   "rated": 56,
+   "up": 43,
+   "down": 13,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 2",
+   "rated": 22,
+   "up": 17,
+   "down": 5,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 3",
+   "rated": 12,
+   "up": 1,
+   "down": 11,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 4",
+   "rated": 11,
+   "up": 11,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 5",
+   "rated": 9,
+   "up": 7,
+   "down": 2,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 6",
+   "rated": 8,
+   "up": 8,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 7",
+   "rated": 7,
+   "up": 6,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 8",
+   "rated": 7,
+   "up": 6,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 9",
+   "rated": 7,
+   "up": 3,
+   "down": 4,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 10",
+   "rated": 7,
+   "up": 6,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 11",
+   "rated": 7,
+   "up": 7,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 12",
+   "rated": 6,
+   "up": 6,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 13",
+   "rated": 6,
+   "up": 6,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 14",
+   "rated": 5,
+   "up": 3,
+   "down": 2,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 15",
+   "rated": 5,
+   "up": 5,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 16",
+   "rated": 4,
+   "up": 2,
+   "down": 2,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 17",
+   "rated": 4,
+   "up": 1,
+   "down": 3,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 18",
+   "rated": 4,
+   "up": 0,
+   "down": 4,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 19",
+   "rated": 4,
+   "up": 4,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 20",
+   "rated": 3,
+   "up": 3,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 21",
+   "rated": 3,
+   "up": 3,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 22",
+   "rated": 3,
+   "up": 3,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 23",
+   "rated": 3,
+   "up": 3,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 24",
+   "rated": 2,
+   "up": 0,
+   "down": 2,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 25",
+   "rated": 2,
+   "up": 2,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 26",
+   "rated": 2,
+   "up": 1,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 27",
+   "rated": 2,
+   "up": 1,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 28",
+   "rated": 2,
+   "up": 2,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 29",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 30",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 31",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 32",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 33",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 34",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 35",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 36",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 37",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 38",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 39",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 40",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 41",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 42",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 43",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 44",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 45",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 46",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 47",
+   "rated": 1,
+   "up": 1,
+   "down": 0,
+   "staff": "—"
+  },
+  {
+   "profile_id": "帳號 48",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 49",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  },
+  {
+   "profile_id": "帳號 50",
+   "rated": 1,
+   "up": 0,
+   "down": 1,
+   "staff": "是"
+  }
+ ],
+ "roles": [
+  [
+   "雷射諮詢師",
+   6
+  ],
+  [
+   "護理人員（護理師、護士助理、護理長）",
+   10
+  ],
+  [
+   "診所經理（含代理）",
+   6
+  ],
+  [
+   "組長",
+   2
+  ],
+  [
+   "視光師",
+   2
+  ],
+  [
+   "藥師",
+   1
+  ],
+  [
+   "其他主管",
+   1
+  ]
+ ],
+ "suggestions": [
+  {
+   "time": "2026-11-26 17:27",
+   "profile_id": "帳號 18",
+   "question": "什麼事EVO ICL",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "EVO ICL 膠原蛋白眼內鏡（新型植入式隱形眼鏡）",
+   "ai_reply": "EVO ICL（植入式隱形眼鏡）是採用具專利的 Collamer 膠原蛋白材質，具良好的生物相容性，適合中高度近視、角膜太薄或不適合屈光雷射的患者。想看完整說明可以點下方按鈕。"
+  },
+  {
+   "time": "2026-11-26 17:29",
+   "profile_id": "帳號 18",
+   "question": "有什麼條件可以做",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "年滿21歲",
+   "ai_reply": "適合做 EVO ICL 的條件包括中高度近視或高度散光者、角膜厚度不足或條件不適合雷射的族群、希望保留角膜完整性者、對視覺品質要求高的人，以及年滿 20 歲且近視度數穩定者。實際是否適合需經完整術前檢查及專業醫師評估。想看完整說明可以點下方按鈕。"
+  },
+  {
+   "time": "2026-11-26 17:32",
+   "profile_id": "帳號 18",
+   "question": "ICL人數呢",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "截至2026 400萬例\n大學3500例",
+   "ai_reply": "EVO ICL 全球植入已超過 300 萬例（截至 2024 年）。若想進一步了解與評估，歡迎點選下方按鈕預約諮詢。"
+  },
+  {
+   "time": "2026-11-26 17:33",
+   "profile_id": "帳號 18",
+   "question": "EVO ICL EVO+ICL兩個差在哪",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "EVO+ICL特點是光學區加大，提升夜間視覺品質。實際適用度數範圍需詳細檢查後諮詢說明",
+   "ai_reply": "關於 EVO ICL 與 EVO+ ICL 的具體差異，目前手邊沒有詳細的資料可以說明。建議您可以聯繫診所或由專屬諮詢員為您進一步解說。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 17:34",
+   "profile_id": "帳號 48",
+   "question": "報到結束時間",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "門診結束前一小時報到，因為報到後還需要安排相關檢查，部分檢查可能需要點散瞳藥水，並等待藥效發揮，加上檢查及後續醫師看診都需要一定時間，因此麻煩您最晚於門診結束前 1 小時完成報到，以免時間上來不及，謝謝您的配合",
+   "ai_reply": "關於台中中科慧雯診所的報到截止時間，我目前沒有相關資料。請您直接聯繫台中中科慧雯診所（04-2463-3919），由診所人員為您說明。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 17:35",
+   "profile_id": "帳號 44",
+   "question": "中科慧雯找誰開白內障",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "目前於中科慧雯執行白內障手術的醫師有許紘睿與陳鶴齡醫師。",
+   "ai_reply": "台中中科慧雯診所的白內障手術與相關評估，您可以由診所的專業眼科醫師為您診治與評估。\n\n班表顯示可用 LINE 掛號的時段可點下方按鈕查看與預約。如需進一步諮詢白內障手術相關事宜，亦可點選白內障預約諮詢按鈕，由專屬諮詢員與您聯繫。實際看診與手術評估請以診所公告或醫師說明為準。\n\n台中中科慧雯診所\n地址：台中市西屯區西屯路三段164之21號\n電話：04-2463-3919\n免付費專線：0800-618-608"
+  },
+  {
+   "time": "2026-11-26 18:08",
+   "profile_id": "帳號 30",
+   "question": "報到時間是什麼時候",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "報到時間為門診結束前一小時。\n早診11點前，午診16點前，晚診20點前",
+   "ai_reply": "台中中科慧雯診所的報到時間與相關規定，目前系統沒有詳細記載。建議您直接致電台中中科慧雯診所（電話：04-2463-3919）確認現場報到截止時間。地址：台中市西屯區西屯路三段164之21號。"
+  },
+  {
+   "time": "2026-11-26 18:18",
+   "profile_id": "帳號 8",
+   "question": "雷射檢查要多久",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "您好，雷射檢查需要約90-120分鐘時間，請問需要幫您安排可以約雷射檢查時間或其他相關資訊嗎？",
+   "ai_reply": "關於雷射術前檢查所需的時間，目前沒有詳細的資料可以提供。建議您可以預約諮詢或聯絡中科診所確認檢查細節。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 18:37",
+   "profile_id": "帳號 26",
+   "question": "都有在雷射嗎？",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "可以說明有幾位醫師在雷射，或是可以細節說明每位醫師的專門看的項目",
+   "ai_reply": "臺中中科慧雯診所的陳慧雯、黃瑋萱、許紘睿、陳鶴齡及劉超陽醫師皆有提供門診及專業諮詢服務。若想進一步了解近視雷射或安排術前檢查，您可以點下方按鈕查看詳細班表與預約掛號。"
+  },
+  {
+   "time": "2026-11-26 18:44",
+   "profile_id": "帳號 27",
+   "question": "掛號費多少",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "沒有說出我要的答案",
+   "ai_reply": "臺中中科慧雯診所的掛號費目前僅能使用現金支付。如果您想進一步了解詳細金額或其他掛號相關問題，歡迎隨時撥打電話 04-2463-3919 或免付費專線 0800-618-608 詢問。\n\n（費用資訊依2026/11/13公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-26 19:01",
+   "profile_id": "帳號 49",
+   "question": "每位醫師之領域",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "轉接真人客服後在服務時間但卻沒有回覆，再繼續提問時ai也沒有再出現回答問題",
+   "ai_reply": "中科診所各醫師的專長領域資訊目前沒有詳細記錄，建議您直接致電中科診所洽詢，或透過下方按鈕查看門診與診所資訊。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 19:09",
+   "profile_id": "帳號 32",
+   "question": "最晚什麼時候可以掛號",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "可以一起將停止掛號時間也說清楚，否則病人在門診結束前10分鐘才來，也說可以掛",
+   "ai_reply": "台中診所各診的一般門診時間為：早診 09:00 至 12:00、午診 14:00 至 17:00、晚診 18:00 至 21:00（週六、國定假日與臨時異動可能不同）。您可以透過 LINE 線上掛號，或直接聯繫台中診所（電話：04-2329-9797，免付費專線：0800-014-456）。台中診所地址位於台中市南屯區大業路 309 號。\n\n（費用資訊依2024年公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-26 19:42",
+   "profile_id": "帳號 5",
+   "question": "林均昶院長門診",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "聯絡電話變成TEL",
+   "ai_reply": "三重信林診所林均昶院長近期看診時段如下：\n- 11/26(四) 晚診\n- 11/27(五) 早診\n- 11/28(六) 早診（註：11/28(六) 晚診門診休診）\n- 11/30(一) 早診、午診\n- 12/01(二) 晚診\n- 12/02(三) 午診\n- 12/03(四) 晚診\n- 12/04(五) 早診\n- 12/05(六) 早診、晚診（12/5(六) 晚診由林均昶醫師看診）\n\n班表顯示可以用 LINE 掛號，實際請以掛號畫面為準。聯絡電話為 [TEL] 或 08[TEL]。"
+  },
+  {
+   "time": "2026-11-26 19:42",
+   "profile_id": "帳號 5",
+   "question": "預約林均昶醫師門診",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "TEL不對",
+   "ai_reply": "三重信林診所林均昶院長的門診可以使用 LINE 線上掛號，您可以點選下方按鈕前往掛號。聯絡電話為 [TEL] 或 08[TEL]。"
+  },
+  {
+   "time": "2026-11-26 19:57",
+   "profile_id": "帳號 9",
+   "question": "台中診所的雷射手術醫師是誰",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "徐浩恩並非台中院所的雷射手術醫師\n台中院所有看診及手術的手術醫師為蘇國豪醫師跟周宗賢醫師",
+   "ai_reply": "台中診所的雷射手術醫師包含蘇國豪院長、徐浩恩醫師等專業醫師。若您想進一步了解適合您的雷射術式或安排檢查，建議可以預約諮詢，由專屬諮詢員為您安排。"
+  },
+  {
+   "time": "2026-11-26 19:59",
+   "profile_id": "帳號 9",
+   "question": "檢查會收費嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "關於近視雷射術前檢查是否收費，我目前沒有這項目的具體費用資料。建議您可以直接聯繫台中診所確認，或是預約諮詢由專屬諮詢員為您說明。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 19:59",
+   "profile_id": "帳號 9",
+   "question": "術後回診要收費嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "關於近視雷射術後回診是否收費，我目前沒有這項目的具體費用資料。建議您可以直接聯繫台中診所確認，或是預約諮詢由專屬諮詢員為您說明。\n\n台中診所電話：04-2329-9797\n地址：台中市南屯區大業路 309 號\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。\n\n（費用資訊依2024年公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-26 19:59",
+   "profile_id": "帳號 9",
+   "question": "術後可以到其他分院回診嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "關於術後是否能到其他分院回診，我目前沒有相關規定或規則的資料。建議您可以直接聯繫台中診所（電話：04-2329-9797，免付費專線：0800-014-456），由專人為您說明與安排。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-26 21:28",
+   "profile_id": "帳號 50",
+   "question": "No ic card",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "希望可切換病患常用語言",
+   "ai_reply": "請問您是指看診需要帶健保卡嗎？初診或複診看診時都請記得攜帶健保卡及身分證明文件（如身分證或健保卡）。如果您是要詢問其他關於健保卡的問題，或需要台中診所的協助，歡迎點選下方按鈕查詢，或撥打電話 04-2329-9797、免付費專線 0800-014-456 與我們聯繫。診所地址為台中市南屯區大業路 309 號。"
+  },
+  {
+   "time": "2026-11-26 23:01",
+   "profile_id": "帳號 45",
+   "question": "請問下禮拜院長晚上的診還可以預約嗎？",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "院長有門診 但這段內容看起來像是沒有門診時段",
+   "ai_reply": "查詢了中科診所下禮拜（11/30至12/06）的班表，沒有看到院長的門診。建議您可以使用 LINE 掛號功能查看其他時段，或撥打台中中科慧雯診所電話 04-2463-3919、免付費專線 0800-618-608 確認，診所地址為台中市西屯區西屯路三段164之21號。"
+  },
+  {
+   "time": "2026-11-26 23:03",
+   "profile_id": "帳號 10",
+   "question": "週日有看診嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "週日診所目前固定休診",
+   "ai_reply": "台中診所週日的門診排班資料目前暫時無法取得。建議您可透過下方按鈕查看門診與診所資訊，或直接致電診所確認週日是否有看診。\n\n電話：04-2329-9797\n免付費專線：0800-014-456"
+  },
+  {
+   "time": "2026-11-26 23:33",
+   "profile_id": "帳號 46",
+   "question": "請問診所推薦的白內障手術醫生",
+   "feedback": "倒讚",
+   "problem": "不該請我找真人客服",
+   "suggestion": "建議可寫上醫生的專長",
+   "ai_reply": "關於台中中科慧雯診所推薦的白內障手術醫師，目前沒有相關資料可提供。建議您直接致電台中中科慧雯診所 04-2463-3919 洽詢。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-27 09:35",
+   "profile_id": "帳號 1",
+   "question": "看完整說明",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "按「看完整說明」結果回覆一模一樣",
+   "ai_reply": "關於近視雷射的優惠方案或兩人同行活動，相關資訊與專屬優惠辦法您可以點擊下方按鈕預約諮詢，填寫資料後將由專屬諮詢員與您聯繫並詳細說明。"
+  },
+  {
+   "time": "2026-11-27 09:40",
+   "profile_id": "帳號 1",
+   "question": "看完整說明",
+   "feedback": "讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "前面提問「雷射手術注意事項」，e寶回覆後顯示「看完整說明」按鈕。點選後內容幾乎一致，但雷射手術變成老花近視雷射。後續提問「雷射術後照護」內容也與注意事項不符（但都是術後需注意的）",
+   "ai_reply": "老花近視雷射手術後的照護與禁止項目詳細說明如下：\n\n手術後的照護是決定視力恢復品質的關鍵，王甯加醫師提醒，須遵守以下守則：\n・嚴禁用手揉眼睛\n・禁止異物侵入\n・禁止游泳、三溫暖及球類運動\n・外出須配戴護目鏡\n\n若您想進一步預約諮詢，歡迎點擊下方按鈕填寫資料，後續將由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 09:41",
+   "profile_id": "帳號 1",
+   "question": "看完整說明",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "提問「雷射手術注意事項」回覆「近視雷射手術後的初期照護項目包含：\n・嚴禁用手揉眼睛\n・禁止異物侵入\n・禁止游泳、三溫暖及球類運動\n・外出須配戴護目鏡\n\n想看完整說明可以點下方按鈕，或預約諮詢由專屬諮詢員與您聯繫。」\n\n但詢問「近視雷射照護」內容不一樣（但都是需要知道的照護）",
+   "ai_reply": "近視雷射矯正後照護注意事項的完整說明如下：\n\n• 矯正後一個月內，請勿用手碰觸或揉眼睛。\n• 矯正後一個月內，睡覺時請戴上本院所提供的眼罩，避免睡夢中搓揉眼睛。\n• 若有任何狀況，請立即向醫師諮詢。\n\n若您想進一步了解適合自己的雷射方式與詳細費用，歡迎點擊下方按鈕預約諮詢，後續將由專屬諮詢員與您聯繫，為您安排詳細的術前檢查與評估。"
+  },
+  {
+   "time": "2026-11-27 09:47",
+   "profile_id": "帳號 7",
+   "question": "手術費用可以刷卡嗎",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "之前開會曾經有提及 非必要情況現場不主動提供刷卡分期資訊 AI卻直接將分期資訊提供 這樣是否與現場流程不符合？",
+   "ai_reply": "內湖診所的手術費用可以使用現金或刷卡。如想進一步了解是否可分期，由於各家銀行的期數不同，建議直接洽詢診所諮詢人員。如果您想預約雷射諮詢，可以點選下方按鈕填寫資料，之後由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 09:57",
+   "profile_id": "帳號 1",
+   "question": "預約雷射",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "無法預約 顯示錯誤稍後再試",
+   "ai_reply": "好的，請點下方按鈕填寫近視雷射預約諮詢的資料，之後由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 09:57",
+   "profile_id": "帳號 1",
+   "question": "雷射術前檢查",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "無法預約",
+   "ai_reply": "近視雷射術前檢查會進行完整評估與全眼健康檢查，包含 20 多項評估項目，為手術安全與視覺品質把關。\n\n想看完整說明可以點下方按鈕，或預約諮詢由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 10:00",
+   "profile_id": "帳號 1",
+   "question": "術前檢查時間",
+   "feedback": "倒讚",
+   "problem": "答非所問",
+   "suggestion": "問檢查時間，寫幾項檢查",
+   "ai_reply": "近視雷射術前檢查包含 20 多項評估項目。因為檢查需要點散瞳劑，當天請勿自行開車前往內湖診所。\n\n內湖診所地址是台北市內湖區文德路100 號，電話是 02-2795-1001，免付費專線 0800-626-588。想看完整說明可以點下方按鈕，或預約諮詢由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 10:01",
+   "profile_id": "帳號 1",
+   "question": "術前檢查需要多久",
+   "feedback": "倒讚",
+   "problem": "答非所問",
+   "suggestion": "",
+   "ai_reply": "近視雷射術前檢查包含 20 多項評估項目。因為檢查需要點散瞳劑，當天請勿自行開車前往內湖診所。\n\n若您想進一步預約諮詢，歡迎點擊下方按鈕填寫資料，填完表單後將由專屬諮詢員與您聯繫。您也可以撥打內湖診所電話 02-2795-1001、免付費專線 0800-626-588 詢問，地址是台北市內湖區文德路100 號。"
+  },
+  {
+   "time": "2026-11-27 10:01",
+   "profile_id": "帳號 1",
+   "question": "預約雷射諮詢",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "電話號碼變成「TEL」",
+   "ai_reply": "好的，請點下方按鈕填寫近視雷射預約諮詢的資料，後續將由專屬諮詢員與您聯繫。\n\n內湖診所地址是台北市內湖區文德路100 號，電話是 [TEL]，免付費專線 08[TEL]。"
+  },
+  {
+   "time": "2026-11-27 10:02",
+   "profile_id": "帳號 1",
+   "question": "植入式隱形眼鏡清晰度",
+   "feedback": "倒讚",
+   "problem": "答非所問",
+   "suggestion": "",
+   "ai_reply": "EVO ICL（植入式隱形眼鏡）是透過在眼內植入微小晶體，將影像準確投射到視網膜，讓近視患者擁有清晰的視力，特別適合中高度近視或角膜厚度不足者。\n\n若您想進一步了解適合自己的選擇與詳細費用，歡迎點擊下方按鈕預約諮詢，後續將由專屬諮詢員與您聯繫。內湖診所地址是台北市內湖區文德路100 號，電話是 02-2795-1001，免付費專線 0800-626-588。"
+  },
+  {
+   "time": "2026-11-27 10:03",
+   "profile_id": "帳號 39",
+   "question": "近視雷射有哪些方案",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "感覺可以把手術方式調整一下順序，例如變成4321，畢竟目前大學也是主推ICL，把目前較少人做的PRK放在第一個怕會模糊焦點",
+   "ai_reply": "大學眼科提供多種近視雷射與矯正方案，主要包含：\n1. TransPRK：表層手術，無角膜瓣，適合角膜較薄者。\n2. FS-LASIK：飛秒準分子雷射，術式成熟、恢復快。\n3. SMILE系列全飛秒：微創手術、傷口小、不易乾眼（包含SMILE、SMILE Pro系列等）。\n4. EVO ICL：植入式隱形眼鏡，可逆且適用度數範圍廣、不受角膜厚度限制。\n\n沒有一種術式適合所有人，需透過完整術前檢查與醫師評估。想看完整說明可以點下方按鈕，若您想進一步了解，也歡迎預約近視雷射諮詢。"
+  },
+  {
+   "time": "2026-11-27 10:04",
+   "profile_id": "帳號 1",
+   "question": "叫號進度",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "電話變成「TEL」",
+   "ai_reply": "內湖診所目前叫號進度：\n\n早診 一診 何佳靜醫師：目前叫到 27 號（等候人數 9 人）。\n\n您可以點擊下方按鈕查看即時叫號進度。內湖診所地址是台北市內湖區文德路100 號，電話是 [TEL]，免付費專線 08[TEL]。"
+  },
+  {
+   "time": "2026-11-27 10:07",
+   "profile_id": "帳號 1",
+   "question": "取消預約",
+   "feedback": "倒讚",
+   "problem": "",
+   "suggestion": "電話顯示「TEL」",
+   "ai_reply": "請您點擊下方按鈕，在 LINE 的掛號管理頁面自行查詢或取消預約。當天或來不及自己處理時，也可以撥打內湖診所電話尋求協助。內湖診所地址是台北市內湖區文德路100 號，電話是 [TEL]，免付費專線 08[TEL]。"
+  },
+  {
+   "time": "2026-11-27 10:10",
+   "profile_id": "帳號 1",
+   "question": "眼睛乾",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "",
+   "ai_reply": "眼睛乾澀可能是乾眼症的表現，其他症狀可能包含眼睛過敏、眼睛紅腫、眼睛疲勞或視力模糊。乾眼治療方式會依缺油型、缺水型或混合型來選擇，例如透過儀器均勻加熱輕柔按摩眼瞼以暢通瞼板腺，或是使用脈衝光治療儀。\n\n若您有眼睛乾澀等不適症狀，建議立即至內湖診所諮詢，由醫師為您檢查與評估。內湖診所地址是台北市內湖區文德路100 號，電話是 [TEL]，免付費專線 08[TEL]。想看完整說明可以點下方按鈕，或預約諮詢由專屬諮詢員與您聯繫。"
+  },
+  {
+   "time": "2026-11-27 10:11",
+   "profile_id": "帳號 1",
+   "question": "昨天才看診 藥水不見可以買藥水嗎",
+   "feedback": "倒讚",
+   "problem": "答非所問",
+   "suggestion": "",
+   "ai_reply": "術後的不適與用藥，需要由醫護人員依您的狀況判斷，我這邊不能提供用藥建議。請點選下方「真人客服」（或直接輸入「真人客服」），由客服人員協助您。若出現劇烈疼痛或視力突然變差，請立即就醫。"
+  },
+  {
+   "time": "2026-11-27 10:12",
+   "profile_id": "帳號 1",
+   "question": "長針眼 昨天看診今天藥水不見 可以買藥水嗎",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "不是術後",
+   "ai_reply": "術後的不適與用藥，需要由醫護人員依您的狀況判斷，我這邊不能提供用藥建議。請點選下方「真人客服」（或直接輸入「真人客服」），由客服人員協助您。若出現劇烈疼痛或視力突然變差，請立即就醫。"
+  },
+  {
+   "time": "2026-11-27 13:28",
+   "profile_id": "帳號 40",
+   "question": "請問門診時間",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "週一到週六有早診，早診時間09:00-12:00\n週一到週五有午診，午診時間14:00-17:00\n週一到週三有晚診，晚診時間18:00-21:00\n週日全天休診\n國定假日與颱風天依公告看診\n預約最晚報到時間為門診結束前一小時\n最後掛號時間為門診結束前半小時，也會以現場實際情況做調整，若有造成不便之處請見諒",
+   "ai_reply": "東勢診所的一般門診時間為：早診 09:00 至 12:00、午診 14:00 至 19:00。週六、國定假日與臨時異動可能不同，建議您出發前以診所公告或電話確認。電話：04-2577-4471，免費專線：0800-233-858。"
+  },
+  {
+   "time": "2026-11-27 13:57",
+   "profile_id": "帳號 37",
+   "question": "沒有台中南屯店喔",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "許紘睿醫師沒有在台中診所看診",
+   "ai_reply": "有的，台中診所（大學眼科）就位於台中市南屯區大業路 309 號（近大業路、文心路口）。許紘睿醫師也有在台中診所看診。若您想進一步查詢門診時間或進行預約，歡迎使用下方功能按鈕或聯繫台中診所（電話：04-2329-9797，免付費專線：0800-014-456）。"
+  },
+  {
+   "time": "2026-11-29 13:53",
+   "profile_id": "帳號 14",
+   "question": "為什麼老花雷射比較貴",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "您好 😊\n\n老花雷射的費用會比一般近視雷射高，主要是因為兩者的治療目標及術前評估規劃有所不同喔！\n\n一般近視雷射主要以改善遠距離視力為目標，而老花雷射除了考量遠距離視力外，還需要兼顧中距離及近距離的視覺需求，例如看手機、閱讀、使用電腦等。\n\n因此，醫師需要依照每個人的年齡、度數、角膜條件、雙眼視覺狀況及日常用眼習慣，進行更完整的術前評估與個人化治療規劃。\n\n費用所反映的不只是雷射設備，也包含專業評估、治療規劃及術後照護等整體服務。\n\n不過，每個人的眼睛條件不同，並非所有人都適合老花雷射，實際治療方式及費用仍需經醫師評估後才能確認。\n\n如果您也有近距離閱讀不清楚、看手機需要拿遠，或經常需要更換眼鏡的困擾，歡迎預約檢查，讓我們協助您了解適合自己的視力改善方式喔！😊",
+   "ai_reply": "關於老花雷射與近視雷射的詳細費用與技術差異，目前的知識條目中沒有特別說明為什麼老花雷射相對較高。老花雷射與近視雷射同樣屬於自費醫療項目，實際費用會依據手術方式、個人眼睛條件及療程內容而有所不同。\n\n如果您想進一步了解老花雷射的評估與適合您的方案，建議可點擊下方按鈕預約諮詢，後續將由專屬諮詢員與您聯繫。\n\n（費用資訊依2026/11/13公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-29 14:00",
+   "profile_id": "帳號 14",
+   "question": "雷射後可以戴放大片嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "您好 😊\n\n雷射手術後並不是永遠不能戴放大片喔！\n\n不過，術後初期角膜仍需要時間恢復，建議先暫停配戴隱形眼鏡及放大片，避免影響角膜修復，也降低感染或角膜不適的風險。\n\n待角膜恢復穩定，並經醫師回診確認眼睛狀況良好後，再依照醫師建議評估是否可以重新配戴。\n\n另外，放大片的透氧度、鏡片材質及清潔保養也很重要，配戴時間不宜過長，若有乾澀、紅眼或異物感，應立即停止配戴並回診檢查。\n\n如果您有術後仍想配戴放大片的需求，也歡迎在術前諮詢時先告訴我們，讓醫師一併評估喔！😊",
+   "ai_reply": "關於雷射手術後是否可以配戴放大片或隱形眼鏡，目前的知識條目中沒有相關資料。為了確保眼睛健康與術後恢復的安全，建議您先不要自行配戴，並請向原診所或您的專屬諮詢員洽詢確認。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-29 14:01",
+   "profile_id": "帳號 24",
+   "question": "請問有視網膜視野檢查嗎",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "各診所提供的檢查項目可能不同，實際請向診所確認。若需安排檢查，歡迎聯繫永和診所（電話：02-2923-5058）。"
+  },
+  {
+   "time": "2026-11-29 14:04",
+   "profile_id": "帳號 24",
+   "question": "白內障手術醫師有誰",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "永和診所的門診醫師都有提供白內障相關的檢查與評估，近期門診醫師包含葉威毅、鐘珮禎、洪國磯、王宗仁、沈劍西、馬尚德、賴史忠、黃昱勳等醫師。建議您可先預約門診由醫師進行詳細檢查與評估，若需預約白內障諮詢，也可點選下方按鈕。"
+  },
+  {
+   "time": "2026-11-29 14:14",
+   "profile_id": "帳號 2",
+   "question": "有開白內障手術的醫師是哪一個",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "",
+   "ai_reply": "永和診所的門診班表上有數位眼科專科醫師輪流看診（如葉威毅醫師、鐘珮禎醫師、洪國磯醫師、王宗仁醫師、沈劍西醫師、馬尚德醫師、黃昱勳醫師等），不過班表本身沒有特別標註哪些醫師有做手術。白內障手術與檢查建議可以預約諮詢，由專屬諮詢員與您聯繫安排。您可以點選下方按鈕填寫白內障預約諮詢資料，或使用線上掛號安排門診。永和診所電話：02-2923-5058。"
+  },
+  {
+   "time": "2026-11-29 14:16",
+   "profile_id": "帳號 2",
+   "question": "星期二晚上看診時間",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "目前星期二晚診門診時間只到晚上九點",
+   "ai_reply": "永和診所星期二（12月1日）的一般晚診時間為 18:30 至 21:30。週六、國定假日與臨時異動可能不同，建議以診所公告或電話確認。目前診所公告無異動。永和診所地址：新北市永和區永和路二段 235 號，電話：02-2923-5058，免付費專線：0800-698-889。您可以點選下方按鈕進行線上掛號。"
+  },
+  {
+   "time": "2026-11-29 14:18",
+   "profile_id": "帳號 2",
+   "question": "星期六晚上門診時間",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "星期六晚上門診時間是晚上7點到9點30",
+   "ai_reply": "永和診所星期六的一般晚診時間為 18:30 至 21:30。週六、國定假日與臨時異動可能不同，建議以診所公告或電話確認。目前診所公告無異動。永和診所地址：新北市永和區永和路二段 235 號，電話：02-2923-5058，免付費專線：0800-698-889。您可以點選下方按鈕進行線上掛號。"
+  },
+  {
+   "time": "2026-11-29 14:21",
+   "profile_id": "帳號 2",
+   "question": "老人或是兒童有比較便宜嗎",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "3歲以下幼童及65歲以上老人有優免掛號費為250",
+   "ai_reply": "永和診所一般健保身分的看診費用為 300 元（包含掛號費及健保部分負擔），沒有因為老人或兒童而有不同的優待費用。就診時請記得攜帶健保卡。永和診所地址：新北市永和區永和路二段 235 號，電話：02-2923-5058，免付費專線：0800-698-889。您可以點選下方按鈕進行線上掛號。\n\n（費用資訊依2024年公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-29 14:23",
+   "profile_id": "帳號 2",
+   "question": "榮民掛號有優免嗎",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "榮民身份有優免部分負擔50，若還具有65歲以上老人身份，掛號費為200",
+   "ai_reply": "永和診所一般健保身分的看診費用為 300 元（包含掛號費及健保部分負擔），沒有因為榮民身分而有特別的優免費用。就診時請記得攜帶健保卡。永和診所地址：新北市永和區永和路二段 235 號，電話：02-2923-5058，免付費專線：0800-698-889。您可以點選下方按鈕進行線上掛號。\n\n（費用資訊依 2024 年公布的內容，實際金額以診所公告為準。）"
+  },
+  {
+   "time": "2026-11-29 14:39",
+   "profile_id": "帳號 16",
+   "question": "白內障檢查需要注意什麼？",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "1. 檢查當天可能需要點散瞳藥水，散瞳後會有暫時性畏光及視力模糊的情況，建議不要自行開車或騎車，可由親友陪同。\n2. 建議攜帶太陽眼鏡，減少散瞳後的不適。\n3. 若平時有配戴隱形眼鏡，請提前告知，以利確認需停戴的時間。\n4. 若有慢性疾病、眼睛手術病史或正在使用的藥物，請主動告知醫師及檢查人員。\n5. 請攜帶健保卡及平時配戴的眼鏡，並預留充足的檢查時間。\n\n檢查當天會由專業人員進行詳細的眼睛檢查，再由醫師評估白內障的程度、眼睛健康狀況，以及是否需要進一步安排手術，並提供適合您的治療建議喔！",
+   "ai_reply": "關於白內障檢查前的注意事項，我手邊沒有詳細的檢前準備說明。大學眼科會透過術前精密儀器檢查與醫師專業評估，提供客製化治療方案。\n\n想看完整說明可以點下方按鈕，或點選下方按鈕預約諮詢。"
+  },
+  {
+   "time": "2026-11-29 14:45",
+   "profile_id": "帳號 16",
+   "question": "請提供新竹診所醫生的資歷",
+   "feedback": "倒讚",
+   "problem": "答非所問",
+   "suggestion": "針對診所醫師經資歷列出",
+   "ai_reply": "新竹診所的醫師有胡裕昇醫師與王甯加醫師等。胡裕昇醫師專長包含 EVO ICL、全飛秒雷射、老花近視雷射、白內障手術與一般眼疾；王甯加醫師專長包含眼整型、白內障與屈光手術。新竹診所地址為新竹市東區文化街 2 號，電話為 03-524-6488。詳細的醫師班表與門診資訊，建議您可透過下方按鈕查詢或線上掛號。"
+  },
+  {
+   "time": "2026-11-29 21:12",
+   "profile_id": "帳號 34",
+   "question": "查看門診時間表",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "希望優化客服 AI 的跳轉流程：當使用者點擊 AI 提供的外部連結（例如官網預約頁）並完成操作或按返回時，畫面能直接回到原本的 AI 對話視窗並保留對話紀錄，而不是停留在官網預約頁面，方便使用者繼續向 AI 提問。",
+   "ai_reply": "台南診所的一般門診時間為：早診 09:00 至 12:00、午診 15:00 至 18:00、晚診 18:30 至 21:30（週六與臨時異動可能不同）。近期門診異動公告：12/2(三)晚診程華興醫師請假，由閆恒利醫師看單診；12/5(六)晚診由閆恒利醫師看診。您可以點選下方按鈕查看門診，或致電台南診所 06-220-8241、免付費專線 0800-414-888 確認。"
+  },
+  {
+   "time": "2026-11-29 21:47",
+   "profile_id": "帳號 33",
+   "question": "家人要手術要找哪位醫生檢查",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統；其他",
+   "suggestion": "若有要手術諮詢建議找有在手術的周宗賢醫師、李光洲醫師做詳細追蹤檢查。建議先撥打電話至診所預約白內障檢查時間，將安排專人服務。提醒：當天會點散瞳藥水，散瞳後數小時內容易畏光、近距離看不清楚，當天勿自行騎車開車前往診所，檢查時間約兩小時。",
+   "ai_reply": "台中診所每位醫師都可以為白內障患者進行檢查與評估。本週有周宗賢醫師、李光洲醫師、蘇皓琳醫師、蘇國豪醫師、林志光醫師、劉超陽醫師與夏恆健醫師看診。建議您可以先帶家人到台中診所進行檢查與評估，您可以點下方按鈕使用 LINE 網路掛號，或撥打台中診所電話 04-2329-9797（免付費專線 0800-014-456）洽詢。"
+  },
+  {
+   "time": "2026-11-30 09:29",
+   "profile_id": "帳號 3",
+   "question": "過號怎麼辦",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "過號一位等兩位以此類推，但是若有空開診時就可以報道，前面有空號號碼就會往前，有空可以提早報道，不一定要等到自己的號碼到了才到",
+   "ai_reply": "關於過號的處理方式，我這邊沒有相關規定資料。請您向原本看診的台中診所詢問，電話為 04-2329-9797（免付費專線：0800-014-456），地址為台中市南屯區大業路 309 號。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 09:30",
+   "profile_id": "帳號 3",
+   "question": "我媽媽有白內障要看哪個醫師",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "蘇皓琳醫師現在不做白內障手術了",
+   "ai_reply": "台中診所的各專科醫師皆可為您媽媽安排白內障相關檢查與診治（例如周宗賢醫師、李光洲醫師、蘇皓琳醫師等）。您可以點選下方按鈕查看台中診所的門診班表並進行 LINE 掛號，或點選白內障諮詢進一步了解。"
+  },
+  {
+   "time": "2026-11-30 09:30",
+   "profile_id": "帳號 3",
+   "question": "想做白內障手術需要做什麼",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "需要跟病人告知在診所檢查時間需要一個半小時到兩個小時，不能自己騎車開車過來怕散瞳完視力模糊會危險，需要先來電預約詳細檢查時間。",
+   "ai_reply": "進行白內障手術前，需透過約 18 項精密術前檢查與醫師專業評估。核心項目包含眼底斷層掃描（OCT）確認視網膜與黃斑部狀況、角膜地圖儀評估高階像差、光學式水晶體測量精算度數，以及角膜內皮細胞分析儀等，以確保手術安全及術後視力品質。\n\n若想進一步了解白內障手術與諮詢，可點選下方按鈕預約，由專屬諮詢員與您聯繫。台中診所電話：04-2329-9797（免付費專線：0800-014-456），地址：台中市南屯區大業路 309 號。\n\n想看完整說明可以點下方按鈕"
+  },
+  {
+   "time": "2026-11-30 09:56",
+   "profile_id": "帳號 3",
+   "question": "要多久",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "雷射術前檢查需要一個半至兩個小時在診所這邊點散瞳藥水，詳細檢查需要先來電預約時間",
+   "ai_reply": "關於雷射術前檢查需要花費的時間，我目前沒有相關的詳細資料可供查詢。建議您點選下方按鈕預約諮詢，或聯絡診所由專屬諮詢員為您詳細說明。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 10:01",
+   "profile_id": "帳號 3",
+   "question": "我媽媽要做手術",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "要先確認是白內障手術還是近視雷射手術",
+   "ai_reply": "了解您媽媽要安排白內障手術。建議先預約白內障手術諮詢與術前檢查，由專屬諮詢員與您聯繫並協助安排。請點選下方按鈕填寫預約資料。"
+  },
+  {
+   "time": "2026-11-30 10:02",
+   "profile_id": "帳號 3",
+   "question": "為什麼現在沒辦法預約",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "當天當診只能現場抽號碼牌掛號，無法線上預約",
+   "ai_reply": "關於目前無法預約的原因，我這邊沒有相關的詳細資料。建議您可以點選下方按鈕重新填寫白內障預約諮詢，或聯絡台中診所由專屬諮詢員為您協助。"
+  },
+  {
+   "time": "2026-11-30 10:03",
+   "profile_id": "帳號 3",
+   "question": "為什麼初診沒辦法電話掛號",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "初診沒有您的資料無法幫您電話掛號，需要提前預約顆至官方網站或官方賴線上預約，當天當診無法線上預約只能現場掛號",
+   "ai_reply": "關於初診無法電話掛號的原因，我這邊沒有相關的詳細資料。建議您可以直接致電台中診所 04-2329-9797 或免付費專線 0800-014-456 詢問。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 10:05",
+   "profile_id": "帳號 3",
+   "question": "散瞳要多久",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "散瞳檢查需要在診所一個半小時至兩個小時，點完藥水會模糊畏光不建議自行騎車開車至診所",
+   "ai_reply": "關於散瞳需要多久的時間，我目前沒有相關的詳細資料可供查詢。建議您直接向台中診所詢問。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 10:09",
+   "profile_id": "帳號 3",
+   "question": "視力檢查要多久",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "視現場情況而定，因每個人檢查與看診時間所需時間不同",
+   "ai_reply": "關於視力檢查需要花費的時間，我目前沒有相關的詳細資料可供查詢。建議您直接向台中診所 04-2329-9797 詢問。\n\n如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 10:19",
+   "profile_id": "帳號 3",
+   "question": "小朋友檢查需要點散瞳嗎",
+   "feedback": "倒讚",
+   "problem": "",
+   "suggestion": "點了看完整說明確說目前無法回應",
+   "ai_reply": "帶孩子到眼科做詳細檢查時，通常會進行電腦驗光、視力及散瞳檢查。醫師會依散瞳前、後的驗光度數及眼軸長，評估最適合的治療方式。想看完整說明可以點下方按鈕，或是致電台中診所 04-2329-9797 或免付費專線 0800-014-456 詢問。"
+  },
+  {
+   "time": "2026-11-30 10:19",
+   "profile_id": "帳號 3",
+   "question": "看完整說明",
+   "feedback": "倒讚",
+   "problem": "不該請我找真人客服",
+   "suggestion": "等真人客服但是還想問其他問題就沒辦法再問Ai了",
+   "ai_reply": "抱歉，系統暫時無法回覆您的問題。如需真人客服協助，請點選下方「真人客服」（或直接輸入「真人客服」）。"
+  },
+  {
+   "time": "2026-11-30 16:18",
+   "profile_id": "帳號 17",
+   "question": "他們的專業是什麼",
+   "feedback": "倒讚",
+   "problem": "資訊不足或太籠統",
+   "suggestion": "只有單一醫師",
+   "ai_reply": "新竹診所胡裕昇醫師的專長包含 EVO ICL 植入式隱形眼鏡、全飛秒雷射近視矯正手術、老花近視雷射、飛秒雷射白內障手術、視網膜及黃斑部病變診治、學童視力保健及一般眼疾等。其他醫師的詳細專長與完整班表，您可以在 LINE 掛號功能中查看並進行預約。"
+  },
+  {
+   "time": "2026-11-30 16:18",
+   "profile_id": "帳號 17",
+   "question": "張沛瑞醫師呢",
+   "feedback": "倒讚",
+   "problem": "內容有誤（時間、費用、地址、電話、綁定資訊）",
+   "suggestion": "門診時間有錯誤 專業太少",
+   "ai_reply": "新竹診所張沛瑞醫師的專長包含白內障手術等項目。張沛瑞醫師近期看診時間包含 11/30(一) 午診與晚診、12/3(四) 晚診、12/7(一) 午診與晚診、12/10(四) 晚診等。詳細班表與預約掛號請點選下方按鈕查看。"
+  },
+  {
+   "time": "2026-11-30 16:22",
+   "profile_id": "帳號 17",
+   "question": "停車資訊",
+   "feedback": "倒讚",
+   "problem": "其他",
+   "suggestion": "停車場斷點建議 太長不好閱讀",
+   "ai_reply": "新竹診所對面有路邊停車格可停放，附近也有多處停車場，包含東門城圓環停車場（步行約 2 分鐘）、新竹稅務大樓停車場（步行約 3 分鐘）、文昌停車場（步行約 5 分鐘）、府後地下停車場（步行約 6 分鐘）、CITY PARKING 城市車旅－新竹晶品城站（步行約 6 分鐘）、俥亭新竹站前地下停車場 uTagGo（步行約 6 分鐘）及遠見東民停車場（步行約 7 分鐘）。交通與停車資訊建議出發前以地圖或致電 03-524-6488（免付費專線 0800-211-789）確認。您可以點選下方按鈕查看更多診所資訊或預約掛號。"
+  }
+ ]
+};
+
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+const S = DATA.summary;
+
+// KPI tiles
+[
+  ['有評價的帳號', S.raters, '個', '', `期間內收到回覆的帳號共 ${S.customers} 個`],
+  ['有評價的回覆', S.rated, '則', '', `占 ${S.replies} 則回覆的 ${pct(S.rated, S.replies)}`],
+  ['👍 讚', S.up, '則', 'fb-good', `占已評價的 ${pct(S.up, S.rated)}`],
+  ['👎 倒讚', S.down, '則', 'fb-bad', `占已評價的 ${pct(S.down, S.rated)}`],
+  ['回覆建議', S.suggestions, '則', '', `來自 ${S.staff} 位同仁`]
+].forEach(([label, n, unit, cls, note]) => {
+  const c = el('div', 'fb-card');
+  c.append(el('div', 'fb-tile-label', label), el('div', 'fb-tile-num ' + cls, `${n} ${unit}`), el('div', 'fb-tile-note', note));
+  document.getElementById('kpis').append(c);
+});
+
+// Daily stacked bar chart
+function drawDaily() {
+  const box = document.getElementById('daily-chart');
+  const rows = DATA.daily;
+  const W = box.clientWidth || 600, H = 260, m = {top: 20, right: 8, bottom: 26, left: 32};
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (t, a) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const maxV = Math.max(1, ...rows.map(r => r.up + r.down));
+  const tickStep = Math.max(1, Math.ceil(maxV / 4 / 5) * 5);
+  const yMax = Math.ceil(maxV / tickStep) * tickStep;
+  const y = v => H - m.bottom - v / yMax * (H - m.top - m.bottom);
+  const stepW = (W - m.left - m.right) / rows.length, bw = stepW * 0.7;
+  const svg = mk('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': '每天 AI 回覆收到的讚與倒讚數量，堆疊長條圖'});
+  for (let v = 0; v <= yMax; v += tickStep) {
+    svg.append(mk('line', {x1: m.left, x2: W - m.right, y1: y(v), y2: y(v), stroke: 'var(--grid)'}));
+    const t = mk('text', {x: m.left - 6, y: y(v) + 4, 'text-anchor': 'end'}); t.textContent = v; svg.append(t);
+  }
+  const tip = el('div', 'fb-tip'); tip.hidden = true;
+  rows.forEach((r, i) => {
+    const x0 = m.left + i * stepW, x = x0 + (stepW - bw) / 2;
+    svg.append(mk('rect', {x, width: bw, y: y(r.up), height: y(0) - y(r.up), fill: 'var(--c0)'}));
+    svg.append(mk('rect', {x, width: bw, y: y(r.up + r.down), height: y(r.up) - y(r.up + r.down), fill: 'var(--c1)'}));
+    if (r.up + r.down > 0) { const t = mk('text', {x: x + bw / 2, y: y(r.up + r.down) - 4, 'text-anchor': 'middle'}); t.textContent = r.up + r.down; svg.append(t); }
+    const lab = mk('text', {x: x + bw / 2, y: H - 8, 'text-anchor': 'middle'}); lab.textContent = r.date.slice(5).replace('-', '/'); svg.append(lab);
+    const hit = mk('rect', {x: x0, width: stepW, y: m.top, height: H - m.top - m.bottom, fill: 'transparent'});
+    hit.addEventListener('pointerenter', () => {
+      tip.textContent = `${r.date.slice(5).replace('-', '/')}　讚 ${r.up}・倒讚 ${r.down}・回覆 ${r.replies}`;
+      tip.hidden = false;
+      const tw = tip.offsetWidth, cx = (x + bw / 2) / W * box.clientWidth;
+      tip.style.left = Math.max(0, Math.min(cx - tw / 2, box.clientWidth - tw)) + 'px';
+    });
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+    svg.append(hit);
+  });
+  box.replaceChildren(svg, tip);
+}
+drawDaily();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawDaily, 150); });
+
+// Raters table
+DATA.raters.forEach(r => {
+  const tr = el('tr');
+  [['profile_id'], ['rated', 1], ['up', 1], ['down', 1], ['staff', 1]].forEach(([f, n]) => tr.append(el('td', n ? 'num' : '', r[f] ?? '—')));
+  document.getElementById('raters-table').append(tr);
+});
+
+// Problem type bars
+const counts = new Map();
+DATA.suggestions.forEach(s => {
+  const parts = (s.problem || '').split('；').map(p => p.trim()).filter(Boolean);
+  (parts.length ? parts : ['未勾選']).forEach(p => counts.set(p, (counts.get(p) || 0) + 1));
+});
+const probs = [...counts].sort((a, b) => b[1] - a[1]);
+const pmax = Math.max(...probs.map(p => p[1]));
+probs.forEach(([name, n]) => {
+  const row = el('div', 'fb-barrow'), left = el('div'), track = el('div', 'fb-bartrack'), fill = el('div', 'fb-barfill');
+  fill.style.width = (n / pmax * 100) + '%';
+  fill.style.background = /有誤/.test(name) ? 'var(--bad)' : 'var(--c0)';
+  track.append(fill); left.append(el('div', '', name), track);
+  row.append(left, el('div', 'fb-barval', n));
+  document.getElementById('problem-bars').append(row);
+});
+
+// Role bars
+const rmax = Math.max(...DATA.roles.map(r => r[1]));
+DATA.roles.forEach(([name, n]) => {
+  const row = el('div', 'fb-barrow'), left = el('div'), track = el('div', 'fb-bartrack'), fill = el('div', 'fb-barfill');
+  fill.style.width = (n / rmax * 100) + '%'; fill.style.background = 'var(--c0)';
+  track.append(fill); left.append(el('div', '', name), track);
+  row.append(left, el('div', 'fb-barval', n));
+  document.getElementById('role-bars').append(row);
+});
+
+// Suggestion cards with filter
+const partsOf = s => { const p = (s.problem || '').split('；').map(x => x.trim()).filter(Boolean); return p.length ? p : ['未勾選']; };
+const sel = document.getElementById('sugg-filter');
+sel.append(new Option(`全部問題類型（${DATA.suggestions.length}）`, ''), ...probs.map(([n, c]) => new Option(`${n}（${c}）`, n)));
+function drawCards() {
+  const pick = sel.value;
+  const list = DATA.suggestions.filter(s => !pick || partsOf(s).includes(pick));
+  document.getElementById('sugg-count').textContent = `顯示 ${list.length} / ${DATA.suggestions.length} 則`;
+  const box = document.getElementById('sugg-cards');
+  box.replaceChildren(...list.map(s => {
+    const card = el('article', 'fb-card'), head = el('div', 'fb-s-head');
+    head.append(el('span', '', s.time.slice(5).replace('-', '/')), el('span', '', s.profile_id));
+    card.append(head, el('p', 'fb-s-q', '客人問：' + (s.question || '—')));
+    if (s.feedback === '讚') card.append(el('span', 'fb-s-tag', '👍 讚'));
+    partsOf(s).forEach(p => card.append(el('span', 'fb-s-tag' + (/有誤/.test(p) ? ' wrong' : ''), p)));
+    card.append(el('p', 'fb-s-sugg', s.suggestion || '（未填文字）'));
+    const det = el('details'); det.append(el('summary', '', '被評價的 AI 回覆'), el('p', '', s.ai_reply || ''));
+    card.append(det);
+    return card;
+  }));
+}
+sel.addEventListener('change', drawCards);
+drawCards();
+</script>
+</body>
+</html>
